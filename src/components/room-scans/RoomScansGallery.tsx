@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,6 +31,10 @@ interface SignedImage {
 export default function RoomScansGallery() {
   const { user } = useAuth();
 
+  return <RoomScansGalleryContent key={user?.uid ?? 'anonymous'} user={user} />;
+}
+
+function RoomScansGalleryContent({ user }: { user: ReturnType<typeof useAuth>['user'] }) {
   const [scans, setScans] = useState<RoomScan[]>([]);
   const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -102,6 +105,7 @@ export default function RoomScansGallery() {
 
       // Generate fresh temporary URLs for private images.
       const token = await user.getIdToken();
+      if (currentRequest !== requestId.current) return;
 
       const response = await fetch('/api/room-scans/signed-urls', {
         method: 'POST',
@@ -154,9 +158,13 @@ export default function RoomScansGallery() {
   }, [user]);
 
   useEffect(() => {
-    loadRoomScans();
+    // Schedule the initial fetch outside the synchronous effect body.
+    const timeoutId = window.setTimeout(() => {
+      void loadRoomScans();
+    }, 0);
 
     return () => {
+      window.clearTimeout(timeoutId);
       requestId.current += 1;
     };
   }, [loadRoomScans]);

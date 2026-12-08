@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect, useState, useRef, useSyncExternalStore } from 'react';
@@ -16,6 +15,14 @@ export default function ARModelViewer({
   alt = '3D furniture model',
   className = '',
 }: ARModelViewerProps) {
+  return <ARModelViewerContent key={src} src={src} alt={alt} className={className} />;
+}
+
+function ARModelViewerContent({
+  src,
+  alt,
+  className,
+}: Required<ARModelViewerProps>) {
   const isMounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -55,13 +62,6 @@ export default function ARModelViewer({
       isSubscribed = false;
     };
   }, [isMounted]);
-
-  // Reset loading state whenever the model URL changes
-  useEffect(() => {
-    setModelLoaded(false);
-    setLoadError(null);
-    setLoadProgress(0);
-  }, [src]);
 
   // Listen for model-viewer events
   useEffect(() => {
