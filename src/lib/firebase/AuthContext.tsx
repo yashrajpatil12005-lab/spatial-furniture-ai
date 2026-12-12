@@ -38,64 +38,108 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const reloadUser = async (): Promise<User | null> => {
     const currentUser = auth.currentUser;
-    if (currentUser) {
-      await currentUser.reload();
-      if (currentUser.emailVerified) {
-        // Force refresh the Firebase ID token so new token claims contain email_verified: true
-        await currentUser.getIdToken(true);
-      }
-      // Clone user prototype delegate to produce a fresh object reference so React detects state change
-      const updatedUser = Object.assign(Object.create(Object.getPrototypeOf(currentUser)), currentUser);
-      setUser(updatedUser);
-      setAuthVersion((v) => v + 1);
-      return currentUser;
+
+    if (!currentUser) return null;
+
+    await currentUser.reload();
+
+    if (auth.currentUser !== currentUser) return null;
+
+    if (currentUser.emailVerified) {
+      await currentUser.getIdToken(true);
     }
-    return null;
+
+    if (auth.currentUser !== currentUser) return null;
+
+    const updatedUser = Object.assign(
+      Object.create(Object.getPrototypeOf(currentUser)),
+      currentUser
+    );
+
+    setUser(updatedUser);
+    setAuthVersion((v) => v + 1);
+
+    return currentUser;
   };
 
   useEffect(() => {
-    let unsubscribeDoc: () => void;
-    
-    console.log("[AuthContext] Setting up onAuthStateChanged listener...");
+    let unsubscribeDoc: (() => void) | undefined;
+    let sessionVersion = 0;
+    let active = true;
 
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
-      console.log("[AuthContext] Auth state changed. User:", firebaseUser ? firebaseUser.uid : "null");
+      if (!active) return;
+
+      sessionVersion += 1;
+      const currentSession = sessionVersion;
+
+      if (unsubscribeDoc) {
+        unsubscribeDoc();
+        unsubscribeDoc = undefined;
+      }
+
+      setLoading(true);
+      setUserData(null);
       setUser(firebaseUser);
-      
-      if (firebaseUser) {
-        console.log(`[AuthContext] Setting up onSnapshot for users/${firebaseUser.uid}...`);
-        const docRef = doc(db, 'users', firebaseUser.uid);
-        
-        unsubscribeDoc = onSnapshot(docRef, (docSnap) => {
+
+      if (!firebaseUser) {
+        setLoading(false);
+        return;
+      }
+
+      const docRef = doc(db, 'users', firebaseUser.uid);
+
+      unsubscribeDoc = onSnapshot(
+        docRef,
+        (docSnap) => {
+          if (
+            !active ||
+            currentSession !== sessionVersion ||
+            auth.currentUser?.uid !== firebaseUser.uid
+          ) {
+            return;
+          }
+
           if (docSnap.exists()) {
-            console.log(`[AuthContext] Document found for users/${firebaseUser.uid}`);
-            setUserData(docSnap.data() as UserData);
+            const profile = docSnap.data() as UserData;
+
+            setUserData(
+              profile.uid === firebaseUser.uid ? profile : null
+            );
           } else {
-            console.warn(`[AuthContext] WARNING: Document users/${firebaseUser.uid} does NOT exist!`);
             setUserData(null);
           }
+
           setLoading(false);
-        }, (error) => {
-          console.error("[AuthContext] Firestore onSnapshot error:", error.code, error.message);
+        },
+        (error) => {
+          if (
+            !active ||
+            currentSession !== sessionVersion ||
+            auth.currentUser?.uid !== firebaseUser.uid
+          ) {
+            return;
+          }
+
+          console.error('[AuthContext] Profile listener failed:', error.code);
           setUserData(null);
           setLoading(false);
-        });
-        
-      } else {
-        setUserData(null);
-        setLoading(false);
-        if (unsubscribeDoc) unsubscribeDoc();
-      }
+        }
+      );
     });
 
     return () => {
+      active = false;
+      sessionVersion += 1;
       unsubscribeAuth();
-      if (unsubscribeDoc) unsubscribeDoc();
+      unsubscribeDoc?.();
     };
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, userData, loading, reloadUser, authVersion }}>
+    <AuthContext.Provider
+      value={{ user, userData, loading, reloadUser, authVersion }}
+    >
       {children}
     </AuthContext.Provider>
   );

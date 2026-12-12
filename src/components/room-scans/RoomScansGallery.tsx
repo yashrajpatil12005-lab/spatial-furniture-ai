@@ -29,7 +29,26 @@ interface SignedImage {
 }
 
 export default function RoomScansGallery() {
-  const { user } = useAuth();
+  const { user, userData, loading } = useAuth();
+
+  if (loading || !user) {
+    return null;
+  }
+
+  if (!user.emailVerified || userData?.role !== 'admin') {
+    return (
+      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+        <h2 className="text-lg font-semibold text-slate-900">
+          Customer Room Scans
+        </h2>
+        <p className="mt-2 text-sm text-slate-600">
+          Customer room photographs are private.
+          Retail partner access is temporarily restricted
+          while secure customer sharing is being developed.
+        </p>
+      </section>
+    );
+  }
 
   return <RoomScansGalleryContent key={user?.uid ?? 'anonymous'} user={user} />;
 }

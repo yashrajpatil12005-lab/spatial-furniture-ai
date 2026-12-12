@@ -131,8 +131,8 @@ export const registerUser = async (
 
     const now = new Date().toISOString();
 
-    // SECURITY: strictly whitelist role to 'customer' or 'retailer'. Admin cannot be self-assigned.
-    const safeRole: AllowedRegistrationRole = role === 'retailer' ? 'retailer' : 'customer';
+    // SECURITY: all new accounts start as customers. Retailer privileges require administrator approval.
+    const safeRole: AllowedRegistrationRole = 'customer';
 
     // 2. Create user profile in Firestore
     const userData = {

@@ -1,4 +1,4 @@
-﻿import { defineConfig, configDefaults } from 'vitest/config';
+import { defineConfig, configDefaults } from 'vitest/config';
 import path from 'path';
 
 export default defineConfig({
@@ -9,6 +9,7 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       '**/*.integration.test.ts',
+      '**/emulator/**',
     ],
   },
   resolve: {

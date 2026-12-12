@@ -17,7 +17,7 @@ describe('Firestore Security Rules Policy Logic', () => {
     return (
       isAuthenticated(auth) &&
       auth.uid === userId &&
-      (requestedRole === 'customer' || requestedRole === 'retailer')
+      requestedRole === 'customer'
     );
   };
 
@@ -79,9 +79,9 @@ describe('Firestore Security Rules Policy Logic', () => {
       expect(canCreateUser(auth, 'user-abc', 'customer')).toBe(true);
     });
 
-    it('allows authenticated users to create their own retailer document', () => {
+    it('blocks authenticated users from assigning themselves the retailer role', () => {
       const auth = { uid: 'ret-123' };
-      expect(canCreateUser(auth, 'ret-123', 'retailer')).toBe(true);
+      expect(canCreateUser(auth, 'ret-123', 'retailer')).toBe(false);
     });
 
     it('blocks self-assigning admin role during registration', () => {

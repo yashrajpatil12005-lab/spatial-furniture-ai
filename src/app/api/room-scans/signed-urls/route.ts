@@ -15,8 +15,8 @@ const VALID_PATH_PATTERN =
   /^[^/]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/i;
 
 export async function POST(req: NextRequest) {
-  // Only authenticated retailers and admins can access customer images.
-  const auth = await requireRole(req, ['admin', 'retailer']);
+  // Temporarily restrict image access to administrators.
+  const auth = await requireRole(req, ['admin']);
 
   if (!auth.authorized) {
     return NextResponse.json(

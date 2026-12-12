@@ -25,14 +25,22 @@ service cloud.firestore {
 
       allow create: if isAuthenticated()
         && request.auth.uid == userId
-        && (request.resource.data.role == "customer" ||
-            request.resource.data.role == "retailer");
+        && request.resource.data.role == "customer";
 
       allow update: if isAuthenticated()
         && request.auth.uid == userId
         && request.resource.data.role == resource.data.role;
 
       allow delete: if false;
+    }
+
+    // RETAILER APPLICATIONS
+    match /retailer_applications/{userId} {
+      allow read: if isAuthenticated() &&
+        (request.auth.uid == userId || isAdmin());
+
+      // All application writes must use trusted server APIs.
+      allow create, update, delete: if false;
     }
 
     // PRODUCTS
@@ -90,11 +98,10 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp;
 
       // Customers see their own scans.
-      // Retailers and admins can see all customer scans.
+      // Only scan owners and administrators can read customer scans.
       allow read: if isAuthenticated() &&
         (
           resource.data.customerId == request.auth.uid ||
-          isRetailer() ||
           isAdmin()
         );
 
