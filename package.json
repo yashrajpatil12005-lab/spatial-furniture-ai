@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:emulator": "vitest run --config vitest.emulator.config.mts"
+    "test:emulator": "vitest run --config vitest.emulator.config.mts",
+    "test:emulator:auto": "npx firebase-tools@15.39.0 emulators:exec --only \"auth,firestore\" --project demo-spatial-furniture-ai \"npm run test:emulator\""
   },
   "dependencies": {
     "@google/genai": "^2.24.0",

@@ -1,3 +1,4 @@
+import { requireExternalIntegration, isExternalIntegrationAllowed } from '@/lib/environment/integrations';
 import nodemailer from 'nodemailer';
 import { 
   generateVerificationEmailHtml, 
@@ -76,6 +77,7 @@ export function isMailerConfigured(): boolean {
 }
 
 export function createMailTransporter() {
+  requireExternalIntegration('smtp-email');
   const host = cleanEnvVar(process.env.SMTP_HOST) || 'smtp.gmail.com';
   const portStr = cleanEnvVar(process.env.SMTP_PORT) || '465';
   const port = parseInt(portStr, 10) || 465;
@@ -107,6 +109,13 @@ export function createMailTransporter() {
 export async function sendCustomVerificationEmail(
   payload: SendVerificationEmailPayload
 ): Promise<MailerResult> {
+  if (!isExternalIntegrationAllowed('smtp-email')) {
+    return {
+      success: false,
+      error: 'External email delivery is disabled in the current environment.',
+    };
+  }
+
   const { to, name, actionLink } = payload;
 
   if (!to || !actionLink) {

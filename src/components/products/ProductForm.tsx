@@ -1,4 +1,4 @@
-﻿
+
 'use client';
 
 import { useState } from 'react';
@@ -7,7 +7,7 @@ import {
   uploadBytesResumable,
   getDownloadURL,
 } from 'firebase/storage';
-import { storage } from '@/lib/firebase/config';
+import { getFirebaseStorage } from '@/lib/firebase/config';
 import { Product } from '@/lib/types';
 import { PRODUCT_CATEGORIES } from '@/lib/constants';
 import { useRouter } from 'next/navigation';
@@ -115,7 +115,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
       const filePath = `product-media/${user.uid}/${assetType}/${Date.now()}-${safeName}`;
 
-      const storageRef = ref(storage, filePath);
+      const storageRef = ref(getFirebaseStorage(), filePath);
 
       const task = uploadBytesResumable(storageRef, file, {
         contentType,

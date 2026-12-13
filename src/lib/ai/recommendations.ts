@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { createGenAIClient } from './geminiClient';
 import { Product } from '../types';
 
 export interface RecommendationPreferences {
@@ -25,13 +25,7 @@ export const generateRecommendations = async (
   preferences: RecommendationPreferences,
   candidates: Product[]
 ): Promise<RecommendationResult[]> => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
-  }
-
-  // Use the standard gemini-2.5-flash as requested
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = createGenAIClient();
 
   // Map candidates to a simplified format to save tokens
   const productContext = candidates.map(p => ({

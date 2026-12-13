@@ -1,3 +1,4 @@
+import { isExternalIntegrationAllowed } from '@/lib/environment/integrations';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getAdminAuth,
@@ -87,6 +88,16 @@ async function resolveVerifiedUser(
  * through the configured custom email service.
  */
 export async function POST(req: NextRequest) {
+  if (!isExternalIntegrationAllowed('smtp-email')) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'auth/external-email-disabled',
+        error: 'External email delivery is disabled in the current environment.',
+      },
+      { status: 503 },
+    );
+  }
   let targetUid: string | undefined;
   let reservationId: string | undefined;
 

@@ -6,10 +6,12 @@ import { checkResendRateLimit, recordSuccessfulResend, recordThrottleCooldown, M
 import { User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
+import { isClientEmulatorMode } from '@/lib/environment/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 
 function LoginContent() {
+  const localVerification = isClientEmulatorMode();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -108,7 +110,11 @@ function LoginContent() {
       await sendVerificationEmail(unverifiedUser);
       recordSuccessfulResend(unverifiedUser.uid, Date.now(), unverifiedUser.email || undefined);
       setResendCooldown(60);
-      setResendSuccess(`Verification email sent to ${unverifiedUser.email}! Check your inbox.`);
+      setResendSuccess(
+        localVerification
+          ? 'Local verification request generated. No real email has been sent. Check the Authentication Emulator terminal.'
+          : `Verification email sent to ${unverifiedUser.email}! Check your inbox.`
+      );
     } catch (err: unknown) {
       const errorCode = (err && typeof err === 'object' && 'code' in err) ? (err as { code: string }).code : '';
       if (errorCode === 'auth/too-many-requests') {
@@ -180,6 +186,13 @@ function LoginContent() {
               </div>
             </div>
 
+            {localVerification && (
+              <p className="text-xs font-medium text-[#92400E]">
+                Local Emulator Mode: Real email delivery is disabled.
+                Open Verification Details for local testing instructions.
+              </p>
+            )}
+
             {resendSuccess && (
               <p className="text-[#047857] font-medium bg-[#ECFDF5] p-2 rounded-lg border border-[#A7F3D0]">
                 {resendSuccess}
@@ -198,7 +211,7 @@ function LoginContent() {
                   ? 'Sending...'
                   : resendCooldown > 0
                   ? `Resend in ${resendCooldown}s`
-                  : 'Resend Verification Email'}
+                  : localVerification ? 'Resend Verification Request' : 'Resend Verification Email'}
               </button>
 
               <Link

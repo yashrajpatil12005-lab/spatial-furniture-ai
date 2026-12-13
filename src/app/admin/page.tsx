@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 import { ProtectedRoute } from '@/lib/firebase/ProtectedRoute';
@@ -15,9 +15,13 @@ import AdminProfile from '@/components/admin/AdminProfile';
 import AdminAnalytics from '@/components/admin/AdminAnalytics';
 
 interface IntegrationsState {
+  environment: 'emulator' | 'production' | 'unknown';
   firebase: string;
   firestore: string;
   gemini: string;
+  supabaseStorage: string;
+  firebaseStorage: string;
+  smtpEmail: string;
   spatialComputing: string;
 }
 
@@ -52,22 +56,12 @@ export default function AdminPage() {
               const intData = await res.json();
               setIntegrations(intData);
             } else {
-              setIntegrations({
-                firebase: 'Configured',
-                firestore: 'Connected',
-                gemini: 'Not configured',
-                spatialComputing: 'In Development',
-              });
+              setIntegrations(null);
             }
           } catch (intErr) {
             if (!active) return;
             console.warn('Could not fetch integration indicators:', intErr);
-            setIntegrations({
-              firebase: 'Configured',
-              firestore: 'Connected',
-              gemini: 'Not configured',
-              spatialComputing: 'In Development',
-            });
+            setIntegrations(null);
           }
         } catch (err: unknown) {
           if (!active) return;

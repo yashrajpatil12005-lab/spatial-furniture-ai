@@ -1,3 +1,6 @@
+import { isClientEmulatorMode } from '@/lib/environment/client';
+import { DEMO_PROJECT_ID } from '@/lib/environment/policy';
+
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -206,12 +209,36 @@ export const sendVerificationEmail = async (
     throw error;
   }
 
-  const settings = actionCodeSettings ?? getActionCodeSettings();
+  const localVerification = isClientEmulatorMode();
+
+  if (localVerification) {
+    const emulator = auth.emulatorConfig;
+
+    if (
+      auth.app.options.projectId !== DEMO_PROJECT_ID ||
+      !emulator ||
+      emulator.host !== '127.0.0.1' ||
+      emulator.port !== 9099 ||
+      emulator.protocol !== 'http' ||
+      targetUser !== auth.currentUser
+    ) {
+      throw new Error(
+        'Local email verification requires the configured Authentication Emulator.'
+      );
+    }
+  }
+
+  const settings = localVerification
+    ? {
+        url: 'http://localhost:3000/auth/action',
+        handleCodeInApp: true,
+      }
+    : actionCodeSettings ?? getActionCodeSettings();
   const uidPrefix = targetUser.uid.substring(0, 6);
   console.info(`[auth] Initiating sendEmailVerification: operation=sendVerificationEmail, timestamp=${new Date().toISOString()}, uidPrefix=${uidPrefix}, hasCustomSettings=${Boolean(settings)}`);
 
   // 1. Authoritative dispatch path: Server-side custom branded email (Nodemailer / Gmail SMTP)
-  if (typeof window !== 'undefined' && targetUser.email && typeof targetUser.getIdToken === 'function') {
+  if (!localVerification && typeof window !== 'undefined' && targetUser.email && typeof targetUser.getIdToken === 'function') {
     let idToken: string | undefined;
     try {
       // Force refresh token to ensure valid claims upon registration
@@ -278,7 +305,7 @@ export const sendVerificationEmail = async (
       throw dispatchError;
   }
 
-  // 2. Fallback for test/mock environments where targetUser has no getIdToken method
+  // 2. Local emulator verification or existing test/mock fallback
   try {
     await sendEmailVerification(targetUser, settings);
     console.info(`[auth] sendEmailVerification succeeded: operation=sendVerificationEmail, timestamp=${new Date().toISOString()}, uidPrefix=${uidPrefix}`);

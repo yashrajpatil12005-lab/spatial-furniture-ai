@@ -2,7 +2,11 @@ import { defineConfig, configDefaults } from 'vitest/config';
 import path from 'path';
 
 export default defineConfig({
+  envDir: false,
   test: {
+    env: {
+      METADATA_SERVER_DETECTION: 'none',
+    },
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./vitest.setup.ts'],

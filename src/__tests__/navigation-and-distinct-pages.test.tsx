@@ -7,6 +7,17 @@ import CustomerVisualizerPage from '@/app/customer/visualizer/page';
 import CustomerPage from '@/app/customer/page';
 import { Product } from '@/lib/types';
 
+
+vi.mock('@/lib/firebase/config', () => ({
+  auth: {
+    currentUser: null,
+  },
+  db: {},
+  getFirebaseStorage: vi.fn(() => {
+    throw new Error('Unexpected Firebase Storage access in unit test');
+  }),
+}));
+
 // Mock AuthContext
 const mockUserData = {
   name: 'Alex Rivera',
@@ -205,15 +216,33 @@ describe('Navigation and Page-Content Separation', () => {
 
       // Room photo upload area
       expect(screen.getByText(/click to upload your room photo/i)).toBeInTheDocument();
-      expect(screen.getByText(/supports jpeg, png, webp \(max 5mb\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/jpeg, png, webp \(maximum 4\.5mb\)/i)).toBeInTheDocument();
 
       // Analyze Room Action Button
       const analyzeButton = screen.getByRole('button', { name: /analyze room layout with gemini/i });
       expect(analyzeButton).toBeInTheDocument();
 
-      // AI Image synthesis labeled Coming Soon
-      expect(screen.getByText(/ai spatial image synthesis/i)).toBeInTheDocument();
-      expect(screen.getByText(/coming soon/i)).toBeInTheDocument();
+      // Current spatial analysis interface
+      expect(
+        screen.getByRole('heading', {
+          name: /visualize & analyze in my room/i,
+        })
+      ).toBeInTheDocument();
+
+      expect(
+        screen.getByText(/gemini 2.5 flash vision/i)
+      ).toBeInTheDocument();
+
+      // Explicit consent is required before room analysis
+      const consentCheckbox = screen.getByRole('checkbox', {
+        name: /room photo privacy & sharing consent/i,
+      });
+
+      expect(consentCheckbox).toBeInTheDocument();
+      expect(consentCheckbox).not.toBeChecked();
+
+      // Analysis cannot begin without a room photograph
+      expect(analyzeButton).toBeDisabled();
     });
   });
 

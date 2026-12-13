@@ -1,3 +1,9 @@
+import {
+  requireExternalIntegration,
+  ExternalIntegrationDisabledError,
+} from '@/lib/environment/integrations';
+
+import { getFirestoreBaseUrl } from '@/lib/environment/server';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
@@ -11,7 +17,7 @@ import { Product, FurnitureCustomization } from '@/lib/types';
 import { VisualizationResponse } from '@/lib/ai/types';
 import { requireAuth } from '@/lib/firebase/serverAuth';
 import {
-  supabaseAdmin,
+  getSupabaseAdmin,
   ROOM_SCANS_BUCKET,
 } from '@/lib/supabase/server';
 
@@ -136,6 +142,9 @@ export async function POST(req: NextRequest) {
     const arrayBuffer = await imageFile.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
+    // Verify storage availability before external AI processing
+    requireExternalIntegration('supabase-storage');
+
     // 8. Run Gemini analysis
     const result = await generateRoomVisualizationConcept(
       buffer,
@@ -150,7 +159,7 @@ export async function POST(req: NextRequest) {
 
     uploadedImagePath = `${auth.user.uid}/${fileName}`;
 
-    const { error: uploadError } = await supabaseAdmin.storage
+    const { error: uploadError } = await getSupabaseAdmin().storage
       .from(ROOM_SCANS_BUCKET)
       .upload(uploadedImagePath, buffer, {
         contentType: imageFile.type,
@@ -180,7 +189,7 @@ export async function POST(req: NextRequest) {
     }
 
     const firestoreUrl =
-      `https://firestore.googleapis.com/v1/projects/${projectId}` +
+      `${getFirestoreBaseUrl()}/projects/${projectId}` +
       '/databases/(default)/documents/room_scans';
 
     const firestoreResponse = await fetch(firestoreUrl, {
@@ -239,7 +248,7 @@ export async function POST(req: NextRequest) {
     // 12. Remove uploaded image if a later operation fails
     if (uploadedImagePath) {
       try {
-        const { error: cleanupError } = await supabaseAdmin.storage
+        const { error: cleanupError } = await getSupabaseAdmin().storage
           .from(ROOM_SCANS_BUCKET)
           .remove([uploadedImagePath]);
 
@@ -249,6 +258,18 @@ export async function POST(req: NextRequest) {
       } catch (cleanupError) {
         console.error('[Room Scan] Image cleanup failed:', cleanupError);
       }
+    }
+
+    if (error instanceof ExternalIntegrationDisabledError) {
+      return NextResponse.json<VisualizationResponse>(
+        {
+          success: false,
+          imageGenerated: false,
+          message: 'Room image storage is disabled in the current environment.',
+          error: 'External storage service is disabled.',
+        },
+        { status: 503 }
+      );
     }
 
     if (error instanceof GeminiServiceError) {

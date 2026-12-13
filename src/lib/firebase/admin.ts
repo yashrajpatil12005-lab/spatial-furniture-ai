@@ -63,9 +63,21 @@ export function getAdminConfigStatus(): {
 }
 
 export function getFirebaseAdminApp(): App | null {
-  const apps = getApps();
-  if (apps && apps.length > 0) {
-    return apps[0]!;
+  if (
+    process.env.SPATIAL_APP_MODE === 'emulator' ||
+    process.env.NEXT_PUBLIC_SPATIAL_APP_MODE === 'emulator' ||
+    process.env.FIRESTORE_EMULATOR_HOST ||
+    process.env.FIREBASE_AUTH_EMULATOR_HOST
+  ) {
+    return null;
+  }
+
+  const defaultApp = getApps().find(
+    (app) => app.name === '[DEFAULT]'
+  );
+
+  if (defaultApp) {
+    return defaultApp;
   }
 
   const rawProjectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || '';

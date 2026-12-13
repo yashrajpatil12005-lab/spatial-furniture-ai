@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/firebase/AuthContext';
 import { logoutUser, sendVerificationEmail, getFriendlyAuthErrorMessage } from '@/lib/firebase/auth';
 import { auth } from '@/lib/firebase/config';
+import { isClientEmulatorMode } from '@/lib/environment/client';
 import { 
   checkResendRateLimit, 
   recordSuccessfulResend, 
@@ -15,6 +16,7 @@ import {
 } from '@/lib/utils/resendRateLimiter';
 
 function VerifyEmailContent() {
+  const localVerification = isClientEmulatorMode();
   const { user, userData, loading: authLoading, reloadUser } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -48,13 +50,13 @@ function VerifyEmailContent() {
         sessionStorage.removeItem('initial_verification_error');
         return {
           type: 'error',
-          text: initialError || 'We could not automatically dispatch the verification email. Please wait for the cooldown before trying again.',
+          text: initialError || (localVerification ? 'We could not generate the local verification request. Please try again when allowed.' : 'We could not automatically dispatch the verification email. Please wait for the cooldown before trying again.'),
         };
       } else if (initialSent === 'true') {
         sessionStorage.removeItem('initial_verification_sent');
         return {
           type: 'info',
-          text: `Verification email dispatched upon registration! Please check ${displayEmail} (including Spam/Junk folder).`,
+          text: localVerification ? 'Local verification request generated upon registration! No real email has been sent. Check the Authentication Emulator terminal for the verification link.' : `Verification email dispatched upon registration! Please check ${displayEmail} (including Spam/Junk folder).`,
         };
       }
     } catch {
@@ -139,7 +141,7 @@ function VerifyEmailContent() {
       } else {
         setStatusMessage({
           type: 'info',
-          text: "We checked, but your email is not verified yet. Please make sure you clicked the verification link in your email inbox, then check again.",
+          text: localVerification ? "We checked, but your email is not verified yet. Open the verification link from the Authentication Emulator terminal, then check again." : "We checked, but your email is not verified yet. Please make sure you clicked the verification link in your email inbox, then check again.",
         });
       }
     } catch (err) {
@@ -208,7 +210,7 @@ function VerifyEmailContent() {
       setRateStatus(updated);
       setStatusMessage({
         type: 'success',
-        text: `Verification email sent! Please check ${displayEmail} (including Spam/Junk folder).`,
+        text: localVerification ? 'Local verification request generated! No real email has been sent. Check the Authentication Emulator terminal.' : `Verification email sent! Please check ${displayEmail} (including Spam/Junk folder).`,
       });
     } catch (err: unknown) {
       const errorCode = (err && typeof err === 'object' && 'code' in err) ? (err as { code: string }).code : '';
@@ -307,10 +309,40 @@ function VerifyEmailContent() {
           </p>
         </div>
 
+        {localVerification && (
+          <div
+            id="local-verification-notice"
+            className="rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 space-y-2"
+          >
+            <p className="text-xs font-bold text-blue-300">
+              Local Emulator Mode
+            </p>
+
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Real email delivery is disabled. Verification requests
+              are handled by the local Firebase Authentication Emulator.
+            </p>
+
+            <a
+              href="http://localhost:4000/auth"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block text-xs font-semibold text-blue-300 hover:underline"
+            >
+              Open Authentication Emulator &rarr;
+            </a>
+
+            <p className="text-[11px] text-slate-400">
+              Retrieve the verification link from the emulator terminal.
+              Open it, then return here to check your verification status.
+            </p>
+          </div>
+        )}
+
         {/* Registered Email Callout */}
         <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-center space-y-1">
           <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-            Verification link sent to
+            {localVerification ? 'Local test account' : 'Account email address'}
           </p>
           <p id="registered-email-address" className="text-sm font-bold text-white font-mono break-all">
             {displayEmail}
@@ -362,13 +394,13 @@ function VerifyEmailContent() {
                 <span className="shrink-0 w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold text-[11px] flex items-center justify-center border border-amber-500/30">
                   1
                 </span>
-                <span>Open your email inbox and locate the message from <strong className="text-white">Spatial Furniture AI</strong>.</span>
+                <span>{localVerification ? "Open the PowerShell terminal running the Firebase Authentication Emulator." : <>Open your email inbox and locate the message from <strong className="text-white">Spatial Furniture AI</strong>.</>}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="shrink-0 w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold text-[11px] flex items-center justify-center border border-amber-500/30">
                   2
                 </span>
-                <span>Click the amber <strong className="text-amber-400">&quot;Verify Email Address&quot;</strong> button in the email.</span>
+                <span>{localVerification ? "Open the local email verification link printed in the emulator terminal." : <>Click the amber <strong className="text-amber-400">&quot;Verify Email Address&quot;</strong> button in the email.</>}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="shrink-0 w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 font-bold text-[11px] flex items-center justify-center border border-amber-500/30">
@@ -416,10 +448,10 @@ function VerifyEmailContent() {
                 {isResending ? (
                   <>
                     <div className="animate-spin rounded-full h-4 w-4 border-2 border-amber-400 border-t-transparent"></div>
-                    <span>Sending email...</span>
+                    <span>{localVerification ? 'Generating request...' : 'Sending email...'}</span>
                   </>
                 ) : rateStatus.cooldownSeconds > 0 ? (
-                  <span>Resend email in {rateStatus.cooldownSeconds}s</span>
+                  <span>{localVerification ? 'Resend request in' : 'Resend email in'} {rateStatus.cooldownSeconds}s</span>
                 ) : rateStatus.reason === 'hourly_limit' ? (
                   <span>Hourly limit reached ({rateStatus.retryAfterSeconds > 60 ? `${Math.ceil(rateStatus.retryAfterSeconds / 60)}m` : `${rateStatus.retryAfterSeconds}s`})</span>
                 ) : (
@@ -427,7 +459,7 @@ function VerifyEmailContent() {
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
                     </svg>
-                    <span>Resend Verification Email</span>
+                    <span>{localVerification ? 'Resend Verification Request' : 'Resend Verification Email'}</span>
                   </>
                 )}
               </button>
@@ -467,6 +499,7 @@ function VerifyEmailContent() {
         </div>
 
         {/* Troubleshooting & Email Template Help */}
+        {!localVerification && (
         <div className="text-[11px] text-slate-400 bg-slate-800/40 p-4 rounded-2xl border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
             <p className="font-semibold text-slate-300">Didn&apos;t receive the email?</p>
@@ -483,6 +516,7 @@ function VerifyEmailContent() {
             <li>Verify that your email address was typed correctly.</li>
           </ul>
         </div>
+        )}
       </div>
     </div>
   );

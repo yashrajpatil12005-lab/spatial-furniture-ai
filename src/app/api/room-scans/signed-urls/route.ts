@@ -1,8 +1,9 @@
+import { ExternalIntegrationDisabledError } from '@/lib/environment/integrations';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole } from '@/lib/firebase/serverAuth';
 import {
-  supabaseAdmin,
+  getSupabaseAdmin,
   ROOM_SCANS_BUCKET,
 } from '@/lib/supabase/server';
 
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest) {
 
     const uniquePaths = [...new Set(paths as string[])];
 
-    const { data, error } = await supabaseAdmin.storage
+    const { data, error } = await getSupabaseAdmin().storage
       .from(ROOM_SCANS_BUCKET)
       .createSignedUrls(uniquePaths, SIGNED_URL_EXPIRY);
 
@@ -100,6 +101,16 @@ export async function POST(req: NextRequest) {
       expiresIn: SIGNED_URL_EXPIRY,
     });
   } catch (error) {
+    if (error instanceof ExternalIntegrationDisabledError) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: 'Room image storage is disabled in the current environment.',
+        },
+        { status: 503 }
+      );
+    }
+
     console.error('[Room Scans] Signed URL API error:', error);
 
     return NextResponse.json(

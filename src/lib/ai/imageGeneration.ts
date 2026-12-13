@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { createGenAIClient } from './geminiClient';
 import { Product, FurnitureCustomization } from '../types';
 
 export const generateFurnitureInRoomImage = async (
@@ -7,14 +7,7 @@ export const generateFurnitureInRoomImage = async (
   product: Product,
   customization: FurnitureCustomization
 ) => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured on the server.');
-  }
-
-  // Initialize the new Google GenAI SDK for the latest models
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = createGenAIClient();
 
   // Extremely specific prompt demanding architecture preservation and furniture insertion
   const promptText = `

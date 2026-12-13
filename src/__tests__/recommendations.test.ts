@@ -80,9 +80,17 @@ describe('AI Furniture Recommendations Engine', () => {
 
   it('throws an error if GEMINI_API_KEY is not configured', async () => {
     delete process.env.GEMINI_API_KEY;
-    await expect(generateRecommendations(defaultPreferences, mockCandidates)).rejects.toThrow(
-      'GEMINI_API_KEY is not configured on the server.'
-    );
+    delete process.env.GOOGLE_API_KEY;
+    delete process.env.GOOGLE_GENAI_API_KEY;
+    await expect(
+      generateRecommendations(defaultPreferences, mockCandidates)
+    ).rejects.toMatchObject({
+      status: 503,
+      code: 'API_KEY_MISSING',
+      message: expect.stringContaining(
+        'The AI service is currently not configured on this server.'
+      ),
+    });
   });
 
   it('generates enriched recommendation results matching candidate products', async () => {

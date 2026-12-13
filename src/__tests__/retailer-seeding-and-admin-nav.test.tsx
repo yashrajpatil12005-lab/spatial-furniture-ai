@@ -11,6 +11,37 @@ import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
 import * as productsModule from '@/lib/products';
 
+
+vi.mock('@/lib/firebase/config', () => ({
+  auth: {
+    currentUser: null,
+  },
+  db: {},
+  getFirebaseStorage: vi.fn(() => {
+    throw new Error('Unexpected Firebase Storage access in unit test');
+  }),
+}));
+
+vi.mock('firebase/firestore', () => {
+  const unexpectedAccess = () => {
+    throw new Error(
+      'Unexpected Firestore access in retailer unit test'
+    );
+  };
+
+  return {
+    collection: vi.fn(unexpectedAccess),
+    doc: vi.fn(unexpectedAccess),
+    getDocs: vi.fn(unexpectedAccess),
+    getDoc: vi.fn(unexpectedAccess),
+    addDoc: vi.fn(unexpectedAccess),
+    updateDoc: vi.fn(unexpectedAccess),
+    deleteDoc: vi.fn(unexpectedAccess),
+    query: vi.fn(unexpectedAccess),
+    where: vi.fn(unexpectedAccess),
+  };
+});
+
 // Mock AuthContext
 let mockUser: { uid: string; email: string; displayName?: string; emailVerified?: boolean } | null = {
   uid: 'retailer-test-uid-123',

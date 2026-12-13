@@ -1,5 +1,5 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { 
   validatePassword, 
@@ -83,7 +83,9 @@ vi.mock('@/lib/firebase/config', () => ({
 
 describe('Authentication & Email Verification Security Suite', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     vi.clearAllMocks();
+    sessionStorage.clear();
     mockSearchEmail = 'testuser@spatial.com';
     mockAuthLoading = false;
     mockUser = {
@@ -103,6 +105,187 @@ describe('Authentication & Email Verification Security Suite', () => {
     }
     resetResendRateLimit('user-pending-123', 'testuser@spatial.com');
     resetResendRateLimit('user-already-verified');
+  });
+
+  describe('Environment-aware verification UI', () => {
+    const environmentKeys = [
+      'NEXT_PUBLIC_SPATIAL_APP_MODE',
+      'NEXT_PUBLIC_FIREBASE_PROJECT_ID',
+      'NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST',
+      'NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST',
+    ] as const;
+
+    function configureMode(mode: 'emulator' | 'production') {
+      vi.stubEnv('NEXT_PUBLIC_SPATIAL_APP_MODE', mode);
+
+      vi.stubEnv(
+        'NEXT_PUBLIC_FIREBASE_PROJECT_ID',
+        mode === 'emulator'
+          ? 'demo-spatial-furniture-ai'
+          : 'test-cloud-project'
+      );
+
+      vi.stubEnv(
+        'NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST',
+        mode === 'emulator'
+          ? '127.0.0.1:9099'
+          : undefined
+      );
+
+      vi.stubEnv(
+        'NEXT_PUBLIC_FIRESTORE_EMULATOR_HOST',
+        mode === 'emulator'
+          ? '127.0.0.1:8080'
+          : undefined
+      );
+    }
+
+    beforeEach(() => {
+      sessionStorage.clear();
+    });
+
+    afterEach(() => {
+      for (const key of environmentKeys) {
+        expect(
+          ['string', 'undefined']
+        ).toContain(typeof process.env[key]);
+      }
+
+      vi.unstubAllEnvs();
+      sessionStorage.clear();
+    });
+
+    it('shows local emulator instructions without inbox troubleshooting', () => {
+      configureMode('emulator');
+
+      render(<VerifyEmailPage />);
+
+      expect(
+        screen.getByText('Local Emulator Mode')
+      ).toBeInTheDocument();
+
+      expect(
+        screen.getByRole('link', {
+          name: /open authentication emulator/i,
+        })
+      ).toHaveAttribute(
+        'href',
+        'http://localhost:4000/auth'
+      );
+
+      expect(
+        screen.getByRole('button', {
+          name: /resend verification request/i,
+        })
+      ).toBeInTheDocument();
+
+      expect(
+        screen.queryByText(/didn.t receive the email/i)
+      ).toBeNull();
+
+      expect(
+        screen.queryByText(/open your email inbox/i)
+      ).toBeNull();
+    });
+
+    it('reports local registration verification without claiming email delivery', () => {
+      configureMode('emulator');
+
+      sessionStorage.setItem(
+        'initial_verification_sent',
+        'true'
+      );
+
+      const sendSpy = vi.spyOn(
+        authModule,
+        'sendVerificationEmail'
+      ).mockResolvedValue(undefined);
+
+      render(<VerifyEmailPage />);
+
+      expect(
+        screen.getByText(
+          /local verification request generated upon registration/i
+        )
+      ).toBeInTheDocument();
+
+      expect(
+        screen.queryByText(
+          /verification email dispatched upon registration/i
+        )
+      ).toBeNull();
+
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
+    it('uses local resend messaging and preserves cooldown', async () => {
+      configureMode('emulator');
+
+      const sendSpy = vi.spyOn(
+        authModule,
+        'sendVerificationEmail'
+      ).mockResolvedValue(undefined);
+
+      render(<VerifyEmailPage />);
+
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /resend verification request/i,
+        })
+      );
+
+      await waitFor(() => {
+        expect(sendSpy).toHaveBeenCalledTimes(1);
+
+        expect(
+          screen.getByText(
+            /local verification request generated!/i
+          )
+        ).toBeInTheDocument();
+      });
+
+      expect(
+        screen.getByRole('button', {
+          name: /resend request in \d+s/i,
+        })
+      ).toBeDisabled();
+
+      expect(
+        screen.getByText(
+          /4 of 5 resends remaining this hour/i
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('preserves cloud email instructions and hides emulator controls', () => {
+      configureMode('production');
+
+      render(<VerifyEmailPage />);
+
+      expect(
+        screen.queryByText('Local Emulator Mode')
+      ).toBeNull();
+
+      expect(
+        screen.queryByRole('link', {
+          name: /open authentication emulator/i,
+        })
+      ).toBeNull();
+
+      expect(
+        screen.getByRole('button', {
+          name: /resend verification email/i,
+        })
+      ).toBeInTheDocument();
+
+      expect(
+        screen.getByText(/open your email inbox/i)
+      ).toBeInTheDocument();
+
+      expect(
+        screen.getByText(/didn.t receive the email/i)
+      ).toBeInTheDocument();
+    });
   });
 
   describe('Password Requirements & Enforcement', () => {

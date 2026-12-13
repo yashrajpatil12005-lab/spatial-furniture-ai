@@ -5,6 +5,9 @@ export default defineConfig({
   envDir: false,
 
   test: {
+    env: {
+      METADATA_SERVER_DETECTION: 'none',
+    },
     environment: 'node',
     globals: false,
     include: ['src/__tests__/emulator/**/*.test.ts'],

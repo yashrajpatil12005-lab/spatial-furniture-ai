@@ -1,3 +1,4 @@
+import { isExternalIntegrationAllowed } from '@/lib/environment/integrations';
 import { GoogleGenAI } from '@google/genai';
 
 /**
@@ -175,6 +176,14 @@ export function parseGeminiError(error: unknown, context: string): ParsedGeminiE
  * Throws GeminiServiceError if no key is configured.
  */
 export function createGenAIClient(): GoogleGenAI {
+  if (!isExternalIntegrationAllowed('gemini')) {
+    throw new GeminiServiceError(
+      503,
+      'EXTERNAL_AI_DISABLED',
+      'External AI services are disabled in the current environment.',
+      'Gemini request blocked by external integration policy.'
+    );
+  }
   const apiKey = getGeminiApiKey();
 
   if (!apiKey) {

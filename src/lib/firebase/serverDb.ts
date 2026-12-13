@@ -1,3 +1,5 @@
+import { getFirestoreBaseUrl } from '@/lib/environment/server';
+
 import { Product } from '@/lib/types';
 
 export const fetchProductsFromServer = async (token: string): Promise<Product[]> => {
@@ -6,7 +8,7 @@ export const fetchProductsFromServer = async (token: string): Promise<Product[]>
     throw new Error('Firebase project ID is not defined');
   }
 
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/products`;
+  const url = `${getFirestoreBaseUrl()}/projects/${projectId}/databases/(default)/documents/products`;
   
   const res = await fetch(url, {
     headers: {

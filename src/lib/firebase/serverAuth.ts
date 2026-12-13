@@ -1,3 +1,8 @@
+import {
+  getIdentityToolkitBaseUrl,
+  getFirestoreBaseUrl,
+} from '@/lib/environment/server';
+
 import { NextRequest, NextResponse } from 'next/server';
 
 export interface VerifiedUser {
@@ -36,7 +41,7 @@ export async function verifyAuthToken(req: NextRequest): Promise<VerifiedUser | 
 
   try {
     const res = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`,
+      `${getIdentityToolkitBaseUrl()}/accounts:lookup?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -73,7 +78,7 @@ export async function getUserRoleServer(token: string, uid: string): Promise<str
   if (!projectId) return null;
 
   try {
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users/${uid}`;
+    const url = `${getFirestoreBaseUrl()}/projects/${projectId}/databases/(default)/documents/users/${uid}`;
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },
     });
